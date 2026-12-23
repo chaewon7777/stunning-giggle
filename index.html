@@ -1,0 +1,1016 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ToDo Quest</title>
+
+    <style>
+        /* =========================
+           1. 見た目（CSS）
+        ========================= */
+
+        /* ページ全体 */
+        body {
+            font-family: "Yu Gothic", "Meiryo", sans-serif;
+            background: linear-gradient(
+                135deg,
+                #e53935,
+                #ff7043,
+                #ff9800
+            );
+            background-attachment: fixed;
+            color: #333333;
+            margin: 0;
+            padding: 30px 15px;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        /* アプリ全体 */
+        .container {
+            max-width: 480px;
+            margin: 30px auto;
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            box-sizing: border-box;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 25px;
+        }
+
+        /* =========================
+           ゲーム画面
+        ========================= */
+
+        .game-area {
+            background: #fff3e0;
+            border: 2px solid #ff9800;
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .level {
+            font-size: 26px;
+            font-weight: bold;
+            color: #e65100;
+            margin-bottom: 10px;
+        }
+
+        .exp-text {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #444444;
+        }
+
+        /* 経験値バーの外側 */
+        .exp-bar-background {
+            width: 100%;
+            height: 20px;
+            background-color: #dddddd;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        /* 経験値バー */
+        .exp-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(
+                90deg,
+                #ff9800,
+                #e53935
+            );
+            border-radius: 20px;
+            transition: width 0.4s ease;
+        }
+
+        .exp-total {
+            font-size: 13px;
+            color: #555555;
+            margin-top: 10px;
+        }
+
+        .level-message {
+            font-size: 14px;
+            font-weight: bold;
+            color: #d84315;
+            margin-top: 10px;
+            min-height: 20px;
+        }
+
+        /* =========================
+           レベルアップ演出
+        ========================= */
+
+        /* 画面全体を覆う背景 */
+        .level-up-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(30, 15, 5, 0.65);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s, visibility 0.3s;
+            overflow: hidden;
+        }
+
+        /* 演出を表示 */
+        .level-up-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* レベルアップの文字 */
+        .level-up-content {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            padding: 30px 20px;
+            width: 85%;
+            max-width: 380px;
+            background: linear-gradient(
+                135deg,
+                #fff8e1,
+                #ffcc80,
+                #ff9800
+            );
+            border: 4px solid #ffffff;
+            border-radius: 25px;
+            box-shadow: 0 0 35px rgba(255, 193, 7, 0.8);
+            transform: scale(0.2) rotate(-10deg);
+            transition: transform 0.5s cubic-bezier(
+                0.2, 1.5, 0.5, 1
+            );
+            box-sizing: border-box;
+        }
+
+        .level-up-overlay.show .level-up-content {
+            transform: scale(1) rotate(0deg);
+        }
+
+        /* LEVEL UPの文字 */
+        .level-up-title {
+            color: #e65100;
+            font-size: clamp(32px, 9vw, 48px);
+            font-weight: 900;
+            text-shadow: 2px 3px 0 #ffffff;
+            margin-bottom: 12px;
+            animation: title-shine 0.8s ease-in-out infinite alternate;
+        }
+
+        .level-up-number {
+            color: #bf360c;
+            font-size: clamp(34px, 10vw, 54px);
+            font-weight: bold;
+            margin: 10px 0;
+            text-shadow: 2px 3px 0 #ffffff;
+        }
+
+        .level-up-subtitle {
+            color: #663300;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        /* 文字が光る演出 */
+        @keyframes title-shine {
+            from {
+                transform: scale(1);
+                text-shadow: 2px 3px 0 #ffffff;
+            }
+
+            to {
+                transform: scale(1.08);
+                text-shadow: 0 0 15px #ffffff,
+                             0 0 25px #ff5722;
+            }
+        }
+
+        /* 紙吹雪 */
+        .confetti {
+            position: absolute;
+            top: -30px;
+            left: var(--x);
+            width: 10px;
+            height: 18px;
+            background: var(--color);
+            opacity: 0.95;
+            animation: confetti-fall var(--duration) linear var(--delay) forwards;
+        }
+
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-20px) rotate(0deg);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(110vh) rotate(900deg);
+                opacity: 0.2;
+            }
+        }
+
+        /* =========================
+           入力欄
+        ========================= */
+
+        .input-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        input[type="text"],
+        input[type="date"] {
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #888888;
+            border-radius: 5px;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+
+        input[type="text"] {
+            flex: 1;
+        }
+
+        input[type="date"] {
+            width: 100%;
+        }
+
+        /* ボタン */
+        button {
+            background-color: #eeeeee;
+            color: #222222;
+            border: 1px solid #888888;
+            border-radius: 5px;
+            padding: 10px 16px;
+            font-size: 15px;
+            cursor: pointer;
+            min-height: 44px;
+        }
+
+        button:hover {
+            background-color: #d5d5d5;
+        }
+
+        /* フォーカス */
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid #1769aa;
+            outline-offset: 3px;
+        }
+
+        /* =========================
+           ToDo一覧
+        ========================= */
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 5px;
+            border-bottom: 1px solid #cccccc;
+            min-height: 44px;
+        }
+
+        /* チェックボックス */
+        .todo-item input[type="checkbox"] {
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* ToDoの文字と日付 */
+        .todo-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .todo-text {
+            font-size: 16px;
+            overflow-wrap: anywhere;
+        }
+
+        .todo-date {
+            font-size: 13px;
+            color: #555555;
+            margin-top: 5px;
+        }
+
+        /* 完了したとき */
+        .completed {
+            text-decoration: line-through;
+            color: #777777;
+        }
+
+        /* 削除ボタン */
+        .delete-button {
+            padding: 8px 12px;
+            flex-shrink: 0;
+        }
+
+        /* ToDoがないとき */
+        .empty-message {
+            text-align: center;
+            color: #555555;
+            padding: 25px 10px;
+            line-height: 1.8;
+        }
+
+        /* 件数表示 */
+        .count {
+            margin-top: 18px;
+            font-size: 14px;
+            color: #444444;
+        }
+
+        /* 動きを少なくする設定 */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* スマホ向け */
+        @media (max-width: 400px) {
+            body {
+                padding: 15px 10px;
+            }
+
+            .container {
+                padding: 18px;
+                margin: 15px auto;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .delete-button {
+                padding: 8px 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- =========================
+         2. 画面の部品（HTML）
+    ========================= -->
+
+    <div class="container">
+
+        <h1>ToDo Quest</h1>
+
+        <!-- ゲーム画面 -->
+        <div class="game-area">
+
+            <div class="level" id="level">
+                LEVEL 1
+            </div>
+
+            <div class="exp-text" id="expText">
+                0 / 20 EXP
+            </div>
+
+            <!-- 経験値バー -->
+            <div
+                class="exp-bar-background"
+                role="progressbar"
+                aria-label="レベルの経験値"
+                aria-valuemin="0"
+                aria-valuemax="20"
+                aria-valuenow="0"
+                id="expBarContainer"
+            >
+                <div class="exp-bar" id="expBar"></div>
+            </div>
+
+            <div class="exp-total" id="expTotal">
+                累計経験値：0 EXP
+            </div>
+
+            <div class="level-message" id="levelMessage">
+                ToDoを完了して経験値を獲得しよう！
+            </div>
+
+        </div>
+
+        <!-- 入力欄 -->
+        <div class="input-area">
+
+            <div class="input-row">
+
+                <input
+                    type="text"
+                    id="todoInput"
+                    placeholder="やることを入力"
+                    aria-label="やることを入力"
+                >
+
+                <button id="addButton" type="button">
+                    追加
+                </button>
+
+            </div>
+
+            <!-- 期限 -->
+            <input
+                type="date"
+                id="todoDate"
+                aria-label="やることの期限"
+            >
+
+        </div>
+
+        <!-- ToDo一覧 -->
+        <div id="todoList"></div>
+
+        <!-- 残りの件数 -->
+        <p id="count" class="count" aria-live="polite"></p>
+
+    </div>
+
+    <!-- レベルアップ演出画面 -->
+    <div
+        class="level-up-overlay"
+        id="levelUpOverlay"
+        aria-hidden="true"
+    >
+
+        <!-- 紙吹雪を表示する場所 -->
+        <div id="confettiArea"></div>
+
+        <!-- レベルアップの文字 -->
+        <div class="level-up-content">
+
+            <div class="level-up-title">
+                LEVEL UP!!
+            </div>
+
+            <div class="level-up-subtitle">
+                おめでとう！
+            </div>
+
+            <div class="level-up-number" id="newLevel">
+                LEVEL 2
+            </div>
+
+            <div class="level-up-subtitle">
+                新しいレベルに到達しました！
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <script>
+        /* =========================
+           3. 動き（JavaScript）
+        ========================= */
+
+        // 画面の部品を取得する
+        const todoInput = document.getElementById("todoInput");
+        const todoDate = document.getElementById("todoDate");
+        const addButton = document.getElementById("addButton");
+        const todoList = document.getElementById("todoList");
+        const count = document.getElementById("count");
+
+        // ゲーム画面の部品
+        const levelDisplay = document.getElementById("level");
+        const expText = document.getElementById("expText");
+        const expBar = document.getElementById("expBar");
+        const expBarContainer = document.getElementById("expBarContainer");
+        const expTotal = document.getElementById("expTotal");
+        const levelMessage = document.getElementById("levelMessage");
+
+        // レベルアップ演出の部品
+        const levelUpOverlay = document.getElementById("levelUpOverlay");
+        const newLevelDisplay = document.getElementById("newLevel");
+        const confettiArea = document.getElementById("confettiArea");
+
+        // 演出を終了するタイマー
+        let levelUpTimer = null;
+
+        // ToDoを保存する配列
+        let todos = [];
+
+        // 1回のチェックで獲得する経験値
+        const EXP_PER_TODO = 10;
+
+        // =========================
+        // localStorageからToDoを読み込む
+        // =========================
+
+        try {
+            const savedTodos = localStorage.getItem("myTodos");
+
+            if (savedTodos !== null) {
+                const data = JSON.parse(savedTodos);
+
+                if (Array.isArray(data)) {
+                    todos = data.filter(todo =>
+                        todo &&
+                        typeof todo.text === "string" &&
+                        typeof todo.completed === "boolean"
+                    );
+
+                    // 古いデータにも対応する
+                    todos.forEach(todo => {
+                        if (typeof todo.date !== "string") {
+                            todo.date = "";
+                        }
+                    });
+                }
+            }
+
+        } catch (error) {
+            todos = [];
+        }
+
+        // =========================
+        // 経験値を読み込む
+        // =========================
+
+        let totalExp = 0;
+
+        try {
+            const savedExp = localStorage.getItem("myTodoExp");
+
+            if (savedExp !== null && savedExp.trim() !== "") {
+
+                const number = Number(savedExp);
+
+                if (Number.isSafeInteger(number) && number >= 0) {
+                    totalExp = number;
+                }
+
+            } else {
+
+                // 初めてゲーム機能を使う場合
+                totalExp = todos.filter(todo =>
+                    todo.completed
+                ).length * EXP_PER_TODO;
+
+            }
+
+        } catch (error) {
+            totalExp = todos.filter(todo =>
+                todo.completed
+            ).length * EXP_PER_TODO;
+        }
+
+        // =========================
+        // データを保存する関数
+        // =========================
+
+        function saveTodos() {
+
+            try {
+                localStorage.setItem(
+                    "myTodos",
+                    JSON.stringify(todos)
+                );
+
+                localStorage.setItem(
+                    "myTodoExp",
+                    String(totalExp)
+                );
+
+            } catch (error) {
+                console.log("保存できませんでした");
+            }
+        }
+
+        // =========================
+        // レベルと経験値の計算
+        // =========================
+
+        function getLevelInfo() {
+
+            let level = 1;
+
+            // 最初のレベルアップに必要な経験値
+            let requiredExp = 20;
+
+            let currentExp = totalExp;
+
+            // 経験値が足りている間はレベルアップ
+            while (currentExp >= requiredExp) {
+
+                currentExp -= requiredExp;
+
+                level++;
+
+                // レベルが上がるほど必要経験値が増える
+                requiredExp += 10;
+            }
+
+            return {
+                level: level,
+                currentExp: currentExp,
+                requiredExp: requiredExp
+            };
+        }
+
+        // =========================
+        // レベルアップ演出
+        // =========================
+
+        function showLevelUp(level) {
+
+            // 新しいレベルを表示
+            newLevelDisplay.textContent = "LEVEL " + level;
+
+            // 前の演出をリセット
+            clearTimeout(levelUpTimer);
+
+            confettiArea.innerHTML = "";
+
+            // 紙吹雪の色
+            const colors = [
+                "#ff1744",
+                "#ff9100",
+                "#ffea00",
+                "#00e676",
+                "#2979ff",
+                "#d500f9",
+                "#ffffff"
+            ];
+
+            // 紙吹雪を50個作る
+            for (let i = 0; i < 50; i++) {
+
+                const confetti = document.createElement("div");
+
+                confetti.className = "confetti";
+
+                // 紙吹雪の位置
+                confetti.style.setProperty(
+                    "--x",
+                    Math.random() * 100 + "%"
+                );
+
+                // 紙吹雪の色
+                confetti.style.setProperty(
+                    "--color",
+                    colors[Math.floor(Math.random() * colors.length)]
+                );
+
+                // 落ちる時間
+                confetti.style.setProperty(
+                    "--duration",
+                    (2 + Math.random() * 2) + "s"
+                );
+
+                // 落ち始める時間
+                confetti.style.setProperty(
+                    "--delay",
+                    (Math.random() * 0.8) + "s"
+                );
+
+                confettiArea.appendChild(confetti);
+            }
+
+            // 演出を表示
+            levelUpOverlay.classList.add("show");
+            levelUpOverlay.setAttribute("aria-hidden", "false");
+
+            // 3.5秒後に演出を終了
+            levelUpTimer = setTimeout(function() {
+
+                levelUpOverlay.classList.remove("show");
+                levelUpOverlay.setAttribute("aria-hidden", "true");
+
+                confettiArea.innerHTML = "";
+
+            }, 3500);
+        }
+
+        // =========================
+        // ゲーム画面を更新する関数
+        // =========================
+
+        function updateGame() {
+
+            const info = getLevelInfo();
+
+            // レベルを表示
+            levelDisplay.textContent = "LEVEL " + info.level;
+
+            // 現在の経験値を表示
+            expText.textContent =
+                info.currentExp + " / " +
+                info.requiredExp + " EXP";
+
+            // 経験値バーの進み具合
+            const percentage =
+                (info.currentExp / info.requiredExp) * 100;
+
+            expBar.style.width = percentage + "%";
+
+            // 読み上げ用の情報を更新
+            expBarContainer.setAttribute(
+                "aria-valuemax",
+                info.requiredExp
+            );
+
+            expBarContainer.setAttribute(
+                "aria-valuenow",
+                info.currentExp
+            );
+
+            // 累計経験値
+            expTotal.textContent =
+                "累計経験値：" + totalExp + " EXP";
+
+            // メッセージ
+            if (info.currentExp === 0 && info.level === 1) {
+
+                levelMessage.textContent =
+                    "ToDoを完了して経験値を獲得しよう！";
+
+            } else {
+
+                levelMessage.textContent =
+                    "次のレベルまであと " +
+                    (info.requiredExp - info.currentExp) +
+                    " EXP！";
+            }
+        }
+
+        // =========================
+        // 日付を表示する関数
+        // =========================
+
+        function formatDate(date) {
+
+            if (!date) {
+                return "期限なし";
+            }
+
+            const parts = date.split("-");
+
+            return parts[0] + "年" +
+                   Number(parts[1]) + "月" +
+                   Number(parts[2]) + "日";
+        }
+
+        // =========================
+        // ToDoを表示する関数
+        // =========================
+
+        function displayTodos() {
+
+            // 一覧を空にする
+            todoList.innerHTML = "";
+
+            // ToDoがない場合
+            if (todos.length === 0) {
+
+                const message = document.createElement("p");
+
+                message.className = "empty-message";
+
+                message.textContent =
+                    "まだやることがありません。上の欄に入力して追加しましょう。";
+
+                todoList.appendChild(message);
+
+                count.textContent = "";
+
+                return;
+            }
+
+            // 未完了の数を数える
+            let remaining = 0;
+
+            for (let i = 0; i < todos.length; i++) {
+
+                if (!todos[i].completed) {
+                    remaining++;
+                }
+            }
+
+            // 件数を表示
+            count.textContent =
+                "残り " + remaining +
+                " 件（全部で " + todos.length + " 件）";
+
+            // ToDoを1件ずつ表示
+            for (let i = 0; i < todos.length; i++) {
+
+                // 1行分の部品
+                const item = document.createElement("div");
+                item.className = "todo-item";
+
+                // チェックボックス
+                const checkbox = document.createElement("input");
+
+                checkbox.type = "checkbox";
+                checkbox.checked = todos[i].completed;
+
+                checkbox.setAttribute(
+                    "aria-label",
+                    todos[i].text + "を完了にする"
+                );
+
+                // 文字と日付をまとめる場所
+                const content = document.createElement("div");
+                content.className = "todo-content";
+
+                // やることの文字
+                const text = document.createElement("div");
+
+                text.className = "todo-text";
+                text.textContent = todos[i].text;
+
+                // 完了していたら取り消し線
+                if (todos[i].completed) {
+                    text.classList.add("completed");
+                }
+
+                // 日付
+                const date = document.createElement("div");
+
+                date.className = "todo-date";
+
+                date.textContent =
+                    "期限：" + formatDate(todos[i].date);
+
+                // チェックボックスを操作したとき
+                checkbox.addEventListener("change", function() {
+
+                    // チェックする前のレベルを記録
+                    const oldLevel = getLevelInfo().level;
+
+                    // チェックを入れたとき
+                    if (checkbox.checked) {
+
+                        if (!todos[i].completed) {
+
+                            todos[i].completed = true;
+
+                            // 経験値を10追加
+                            totalExp += EXP_PER_TODO;
+                        }
+
+                    } else {
+
+                        // チェックを外したとき
+                        if (todos[i].completed) {
+
+                            todos[i].completed = false;
+
+                            // 経験値を10減らす
+                            totalExp = Math.max(
+                                0,
+                                totalExp - EXP_PER_TODO
+                            );
+                        }
+                    }
+
+                    // 保存して画面を更新
+                    saveTodos();
+                    displayTodos();
+                    updateGame();
+
+                    // チェック後のレベルを確認
+                    const newLevel = getLevelInfo().level;
+
+                    // レベルが上がった場合だけ演出
+                    if (newLevel > oldLevel) {
+                        showLevelUp(newLevel);
+                    }
+
+                });
+
+                // 削除ボタン
+                const deleteButton = document.createElement("button");
+
+                deleteButton.textContent = "削除";
+                deleteButton.className = "delete-button";
+                deleteButton.type = "button";
+
+                deleteButton.setAttribute(
+                    "aria-label",
+                    todos[i].text + "を削除"
+                );
+
+                // 削除ボタンを押したとき
+                deleteButton.addEventListener("click", function() {
+
+                    // 完了済みを削除しても経験値は減らさない
+                    todos.splice(i, 1);
+
+                    saveTodos();
+                    displayTodos();
+                    updateGame();
+                });
+
+                // 部品を順番に追加
+                content.appendChild(text);
+                content.appendChild(date);
+
+                item.appendChild(checkbox);
+                item.appendChild(content);
+                item.appendChild(deleteButton);
+
+                todoList.appendChild(item);
+            }
+        }
+
+        // =========================
+        // ToDoを追加する関数
+        // =========================
+
+        function addTodo() {
+
+            // 入力された文字の空白を取り除く
+            const text = todoInput.value.trim();
+
+            // 空欄なら追加しない
+            if (text === "") {
+                todoInput.focus();
+                return;
+            }
+
+            // 日付を取得
+            const date = todoDate.value;
+
+            // 新しいToDoを追加
+            todos.push({
+                text: text,
+                date: date,
+                completed: false
+            });
+
+            // 保存
+            saveTodos();
+
+            // 入力欄を空にする
+            todoInput.value = "";
+            todoDate.value = "";
+
+            // 一覧を更新
+            displayTodos();
+
+            // 入力欄にカーソルを戻す
+            todoInput.focus();
+        }
+
+        // 追加ボタンを押したとき
+        addButton.addEventListener("click", addTodo);
+
+        // Enterキーを押したとき
+        todoInput.addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+                addTodo();
+            }
+
+        });
+
+        // =========================
+        // 最初の画面を表示
+        // =========================
+
+        displayTodos();
+        updateGame();
+
+    </script>
+
+</body>
+</html>
+
+
+
+
